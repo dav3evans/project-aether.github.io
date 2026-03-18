@@ -1,0 +1,1391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AETHERLASER — Steampunk Laser Tag</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=Cinzel:wght@400;600;700&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --gold: #C9A84C;
+    --gold-light: #F0D080;
+    --gold-dim: #8B6914;
+    --brass: #B87333;
+    --copper: #AD6F3B;
+    --dark: #0A0805;
+    --dark2: #12100A;
+    --dark3: #1C1710;
+    --panel: #1A1508;
+    --laser-cyan: #00FFEE;
+    --laser-magenta: #FF00CC;
+    --laser-amber: #FFB300;
+    --cream: #F0E8CC;
+    --smoke: rgba(200,180,120,0.06);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background-color: var(--dark);
+    color: var(--cream);
+    font-family: 'IM Fell English', serif;
+    overflow-x: hidden;
+    cursor: crosshair;
+  }
+
+  /* ── CUSTOM CURSOR ── */
+  body::after {
+    content: '';
+    position: fixed;
+    width: 12px; height: 12px;
+    border: 1px solid var(--gold);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 9999;
+    mix-blend-mode: screen;
+    transition: transform 0.1s;
+  }
+
+  /* ── NOISE TEXTURE OVERLAY ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+    opacity: 0.035;
+    pointer-events: none;
+    z-index: 1000;
+  }
+
+  /* ── DECORATIVE LINES ── */
+  .deco-line {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 12px 0;
+  }
+  .deco-line::before, .deco-line::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  }
+  .deco-diamond {
+    width: 8px; height: 8px;
+    border: 1px solid var(--gold);
+    transform: rotate(45deg);
+    background: var(--dark);
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 500;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 48px;
+    background: linear-gradient(180deg, rgba(10,8,5,0.97) 0%, transparent 100%);
+    border-bottom: 1px solid rgba(201,168,76,0.15);
+  }
+
+  .nav-logo {
+    font-family: 'Cinzel Decorative', serif;
+    font-size: 1.1rem;
+    font-weight: 900;
+    letter-spacing: 0.35em;
+    color: var(--gold);
+    text-decoration: none;
+    text-transform: uppercase;
+    position: relative;
+  }
+  .nav-logo span { color: var(--laser-cyan); }
+
+  .nav-links {
+    display: flex;
+    gap: 36px;
+    list-style: none;
+  }
+  .nav-links a {
+    font-family: 'Cinzel', serif;
+    font-size: 0.7rem;
+    letter-spacing: 0.25em;
+    color: rgba(240,232,204,0.7);
+    text-decoration: none;
+    text-transform: uppercase;
+    transition: color 0.3s;
+    position: relative;
+  }
+  .nav-links a::after {
+    content: '';
+    position: absolute;
+    bottom: -4px; left: 0; right: 0;
+    height: 1px;
+    background: var(--laser-cyan);
+    transform: scaleX(0);
+    transition: transform 0.3s;
+    transform-origin: left;
+  }
+  .nav-links a:hover { color: var(--gold-light); }
+  .nav-links a:hover::after { transform: scaleX(1); }
+
+  .nav-cta {
+    font-family: 'Cinzel', serif;
+    font-size: 0.65rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--dark);
+    background: var(--gold);
+    border: none;
+    padding: 10px 22px;
+    cursor: crosshair;
+    clip-path: polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%);
+    transition: background 0.3s, box-shadow 0.3s;
+  }
+  .nav-cta:hover {
+    background: var(--gold-light);
+    box-shadow: 0 0 20px rgba(201,168,76,0.4);
+  }
+
+  /* ── HERO ── */
+  .hero {
+    min-height: 100vh;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 100px 24px 60px;
+  }
+
+  /* Radial glow background */
+  .hero-glow {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 60% 50% at 50% 40%, rgba(0,255,238,0.055) 0%, transparent 70%),
+      radial-gradient(ellipse 80% 60% at 30% 60%, rgba(255,0,204,0.04) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 40% at 70% 30%, rgba(201,168,76,0.06) 0%, transparent 60%),
+      linear-gradient(180deg, #0A0805 0%, #0F0C07 50%, #0A0805 100%);
+  }
+
+  /* Gear decorations */
+  .gear {
+    position: absolute;
+    border-radius: 50%;
+    border: 2px solid;
+    opacity: 0.12;
+    animation: spin linear infinite;
+  }
+  .gear::before {
+    content: '';
+    position: absolute;
+    inset: -6px;
+    border-radius: 50%;
+    border: 6px solid transparent;
+    border-top-color: inherit;
+    border-bottom-color: inherit;
+  }
+  .gear-1 {
+    width: 180px; height: 180px;
+    border-color: var(--gold);
+    top: 10%; left: 5%;
+    animation-duration: 40s;
+  }
+  .gear-2 {
+    width: 120px; height: 120px;
+    border-color: var(--brass);
+    top: 15%; left: 16%;
+    animation-duration: 28s;
+    animation-direction: reverse;
+  }
+  .gear-3 {
+    width: 260px; height: 260px;
+    border-color: var(--gold);
+    top: 5%; right: 4%;
+    animation-duration: 60s;
+  }
+  .gear-4 {
+    width: 90px; height: 90px;
+    border-color: var(--copper);
+    bottom: 20%; left: 8%;
+    animation-duration: 20s;
+    animation-direction: reverse;
+  }
+  .gear-5 {
+    width: 160px; height: 160px;
+    border-color: var(--brass);
+    bottom: 10%; right: 10%;
+    animation-duration: 35s;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Laser beams */
+  .laser-beam {
+    position: absolute;
+    height: 1px;
+    opacity: 0;
+    animation: beam-flash 4s ease-in-out infinite;
+    transform-origin: left center;
+  }
+  .beam-1 {
+    width: 60%;
+    top: 35%;
+    left: -10%;
+    background: linear-gradient(90deg, transparent, var(--laser-cyan), transparent);
+    transform: rotate(-12deg);
+    animation-delay: 0s;
+    box-shadow: 0 0 8px var(--laser-cyan);
+  }
+  .beam-2 {
+    width: 50%;
+    top: 60%;
+    right: -10%;
+    background: linear-gradient(90deg, transparent, var(--laser-magenta), transparent);
+    transform: rotate(8deg) scaleX(-1);
+    animation-delay: 1.5s;
+    box-shadow: 0 0 8px var(--laser-magenta);
+  }
+  .beam-3 {
+    width: 40%;
+    top: 75%;
+    left: 20%;
+    background: linear-gradient(90deg, transparent, var(--laser-amber), transparent);
+    transform: rotate(-5deg);
+    animation-delay: 3s;
+    box-shadow: 0 0 8px var(--laser-amber);
+  }
+
+  @keyframes beam-flash {
+    0%, 100% { opacity: 0; }
+    10%, 30% { opacity: 0.6; }
+    20% { opacity: 1; }
+  }
+
+  /* Art deco frame */
+  .hero-frame {
+    position: absolute;
+    inset: 32px;
+    border: 1px solid rgba(201,168,76,0.15);
+    pointer-events: none;
+  }
+  .hero-frame::before {
+    content: '';
+    position: absolute;
+    inset: 6px;
+    border: 1px solid rgba(201,168,76,0.07);
+  }
+  .corner {
+    position: absolute;
+    width: 40px; height: 40px;
+    border-color: var(--gold);
+    border-style: solid;
+    opacity: 0.5;
+  }
+  .corner-tl { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+  .corner-tr { top: -1px; right: -1px; border-width: 2px 2px 0 0; }
+  .corner-bl { bottom: -1px; left: -1px; border-width: 0 0 2px 2px; }
+  .corner-br { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+
+  /* Hero content */
+  .hero-content {
+    position: relative;
+    z-index: 10;
+    text-align: center;
+    max-width: 900px;
+  }
+
+  .hero-eyebrow {
+    font-family: 'Cinzel', serif;
+    font-size: 0.65rem;
+    letter-spacing: 0.5em;
+    text-transform: uppercase;
+    color: var(--laser-cyan);
+    margin-bottom: 20px;
+    animation: fadeUp 1s ease both;
+  }
+
+  .hero-title {
+    font-family: 'Cinzel Decorative', serif;
+    font-size: clamp(3.5rem, 9vw, 8rem);
+    font-weight: 900;
+    line-height: 0.9;
+    letter-spacing: -0.02em;
+    color: var(--gold);
+    text-shadow:
+      0 0 60px rgba(201,168,76,0.3),
+      0 0 120px rgba(201,168,76,0.1);
+    animation: fadeUp 1s 0.2s ease both;
+  }
+  .hero-title .accent { color: var(--laser-cyan); text-shadow: 0 0 30px var(--laser-cyan), 0 0 60px rgba(0,255,238,0.3); }
+
+  .hero-subtitle {
+    font-size: 1rem;
+    font-style: italic;
+    color: rgba(240,232,204,0.55);
+    margin-top: 20px;
+    letter-spacing: 0.08em;
+    animation: fadeUp 1s 0.4s ease both;
+  }
+
+  .hero-deco {
+    margin: 28px auto;
+    max-width: 420px;
+    animation: fadeUp 1s 0.5s ease both;
+  }
+
+  .hero-buttons {
+    display: flex;
+    gap: 20px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 8px;
+    animation: fadeUp 1s 0.7s ease both;
+  }
+
+  .btn-primary {
+    font-family: 'Cinzel', serif;
+    font-size: 0.75rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--dark);
+    background: var(--gold);
+    border: none;
+    padding: 16px 40px;
+    cursor: crosshair;
+    text-decoration: none;
+    clip-path: polygon(12px 0%, 100% 0%, calc(100% - 12px) 100%, 0% 100%);
+    position: relative;
+    transition: all 0.3s;
+    display: inline-block;
+  }
+  .btn-primary:hover {
+    background: var(--gold-light);
+    box-shadow: 0 0 40px rgba(201,168,76,0.5), 0 0 80px rgba(201,168,76,0.2);
+    transform: translateY(-2px);
+  }
+
+  .btn-secondary {
+    font-family: 'Cinzel', serif;
+    font-size: 0.75rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--laser-cyan);
+    background: transparent;
+    border: 1px solid rgba(0,255,238,0.4);
+    padding: 16px 40px;
+    cursor: crosshair;
+    text-decoration: none;
+    display: inline-block;
+    clip-path: polygon(12px 0%, 100% 0%, calc(100% - 12px) 100%, 0% 100%);
+    transition: all 0.3s;
+  }
+  .btn-secondary:hover {
+    background: rgba(0,255,238,0.06);
+    border-color: var(--laser-cyan);
+    box-shadow: 0 0 30px rgba(0,255,238,0.2);
+    transform: translateY(-2px);
+  }
+
+  /* Scroll indicator */
+  .scroll-hint {
+    position: absolute;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    opacity: 0.4;
+    animation: fadeUp 1s 1.2s ease both;
+  }
+  .scroll-hint span {
+    font-family: 'Cinzel', serif;
+    font-size: 0.55rem;
+    letter-spacing: 0.4em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .scroll-line {
+    width: 1px;
+    height: 40px;
+    background: linear-gradient(180deg, var(--gold), transparent);
+    animation: scrollPulse 2s ease-in-out infinite;
+  }
+  @keyframes scrollPulse {
+    0%, 100% { transform: scaleY(1); opacity: 0.4; }
+    50% { transform: scaleY(1.3); opacity: 0.8; }
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── DIVIDER ── */
+  .section-divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--gold-dim), var(--gold), var(--gold-dim), transparent);
+    margin: 0 10%;
+    position: relative;
+  }
+  .section-divider::before {
+    content: '◆';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    color: var(--gold);
+    font-size: 0.8rem;
+    background: var(--dark);
+    padding: 0 16px;
+  }
+
+  /* ── TAGLINE STRIP ── */
+  .tagline-strip {
+    background: var(--dark2);
+    border-top: 1px solid rgba(201,168,76,0.1);
+    border-bottom: 1px solid rgba(201,168,76,0.1);
+    padding: 20px 0;
+    overflow: hidden;
+    position: relative;
+  }
+  .tagline-strip::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, var(--dark2) 0%, transparent 10%, transparent 90%, var(--dark2) 100%);
+    z-index: 2;
+    pointer-events: none;
+  }
+  .marquee-track {
+    display: flex;
+    gap: 0;
+    animation: marquee 30s linear infinite;
+    width: max-content;
+  }
+  .marquee-item {
+    font-family: 'Cinzel', serif;
+    font-size: 0.65rem;
+    letter-spacing: 0.4em;
+    text-transform: uppercase;
+    color: var(--gold-dim);
+    padding: 0 40px;
+    white-space: nowrap;
+  }
+  .marquee-item .sep { color: var(--laser-cyan); margin: 0 16px; }
+  @keyframes marquee {
+    to { transform: translateX(-50%); }
+  }
+
+  /* ── SECTION BASE ── */
+  section {
+    padding: 100px 48px;
+    max-width: 1300px;
+    margin: 0 auto;
+  }
+
+  .section-label {
+    font-family: 'Cinzel', serif;
+    font-size: 0.6rem;
+    letter-spacing: 0.5em;
+    text-transform: uppercase;
+    color: var(--laser-cyan);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .section-label::after {
+    content: '';
+    flex: 0 0 40px;
+    height: 1px;
+    background: var(--laser-cyan);
+  }
+
+  .section-title {
+    font-family: 'Cinzel Decorative', serif;
+    font-size: clamp(1.8rem, 4vw, 3.2rem);
+    font-weight: 700;
+    color: var(--gold);
+    line-height: 1.15;
+    margin-bottom: 8px;
+  }
+
+  /* ── ARENAS SECTION ── */
+  .arenas-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+    margin-top: 56px;
+  }
+
+  .arena-card {
+    background: var(--panel);
+    border: 1px solid rgba(201,168,76,0.12);
+    padding: 40px 32px;
+    position: relative;
+    overflow: hidden;
+    cursor: crosshair;
+    transition: border-color 0.3s, transform 0.3s;
+  }
+  .arena-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, transparent 60%, rgba(201,168,76,0.04) 100%);
+    transition: opacity 0.3s;
+  }
+  .arena-card:hover {
+    border-color: rgba(201,168,76,0.4);
+    transform: translateY(-4px);
+    z-index: 2;
+  }
+  .arena-card:nth-child(2):hover { border-color: rgba(0,255,238,0.4); }
+  .arena-card:nth-child(3):hover { border-color: rgba(255,0,204,0.4); }
+
+  /* Corner ornament */
+  .card-corner {
+    position: absolute;
+    top: 12px; right: 12px;
+    width: 24px; height: 24px;
+    border-top: 1px solid var(--gold-dim);
+    border-right: 1px solid var(--gold-dim);
+    opacity: 0.5;
+  }
+
+  .arena-number {
+    font-family: 'Cinzel Decorative', serif;
+    font-size: 3.5rem;
+    font-weight: 900;
+    color: rgba(201,168,76,0.08);
+    line-height: 1;
+    position: absolute;
+    top: 16px; right: 20px;
+  }
+  .arena-card:nth-child(2) .arena-number { color: rgba(0,255,238,0.06); }
+  .arena-card:nth-child(3) .arena-number { color: rgba(255,0,204,0.06); }
+
+  .arena-icon {
+    font-size: 2rem;
+    margin-bottom: 20px;
+    display: block;
+  }
+
+  .arena-name {
+    font-family: 'Cinzel', serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: var(--gold-light);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .arena-tag {
+    font-family: 'Cinzel', serif;
+    font-size: 0.55rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--laser-cyan);
+    margin-bottom: 16px;
+  }
+  .arena-card:nth-child(3) .arena-tag { color: var(--laser-magenta); }
+
+  .arena-desc {
+    font-size: 0.9rem;
+    line-height: 1.7;
+    color: rgba(240,232,204,0.55);
+    font-style: italic;
+    margin-bottom: 24px;
+  }
+
+  .arena-spec {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border-top: 1px solid rgba(201,168,76,0.12);
+    padding-top: 20px;
+  }
+  .spec-row {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'Cinzel', serif;
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+  .spec-label { color: var(--gold-dim); }
+  .spec-val { color: var(--cream); }
+
+  /* ── STATS ROW ── */
+  .stats-section {
+    background: var(--dark2);
+    border-top: 1px solid rgba(201,168,76,0.08);
+    border-bottom: 1px solid rgba(201,168,76,0.08);
+    padding: 60px 0;
+    overflow: hidden;
+  }
+  .stats-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0;
+    padding: 0 48px;
+  }
+  .stat-item {
+    text-align: center;
+    padding: 0 32px;
+    border-right: 1px solid rgba(201,168,76,0.12);
+  }
+  .stat-item:last-child { border-right: none; }
+  .stat-number {
+    font-family: 'Cinzel Decorative', serif;
+    font-size: 3rem;
+    font-weight: 900;
+    color: var(--gold);
+    line-height: 1;
+    text-shadow: 0 0 30px rgba(201,168,76,0.3);
+  }
+  .stat-unit {
+    font-family: 'Cinzel', serif;
+    font-size: 0.8rem;
+    color: var(--laser-cyan);
+    vertical-align: super;
+    margin-left: 2px;
+  }
+  .stat-label {
+    font-family: 'Cinzel', serif;
+    font-size: 0.6rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: rgba(240,232,204,0.4);
+    margin-top: 8px;
+  }
+
+  /* ── BOOKING SECTION ── */
+  .booking-section {
+    position: relative;
+    padding: 100px 48px;
+    background:
+      radial-gradient(ellipse 70% 60% at 50% 50%, rgba(201,168,76,0.03) 0%, transparent 70%),
+      var(--dark);
+  }
+
+  .booking-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 80px;
+    align-items: start;
+  }
+
+  /* Booking form */
+  .booking-form {
+    background: var(--panel);
+    border: 1px solid rgba(201,168,76,0.2);
+    padding: 48px;
+    position: relative;
+  }
+  .booking-form::before {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border: 1px solid rgba(201,168,76,0.06);
+    pointer-events: none;
+  }
+  .form-corner {
+    position: absolute;
+    width: 20px; height: 20px;
+    border-color: var(--gold);
+    border-style: solid;
+    opacity: 0.6;
+  }
+  .form-corner-tl { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+  .form-corner-tr { top: -1px; right: -1px; border-width: 2px 2px 0 0; }
+  .form-corner-bl { bottom: -1px; left: -1px; border-width: 0 0 2px 2px; }
+  .form-corner-br { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+
+  .form-title {
+    font-family: 'Cinzel', serif;
+    font-size: 0.65rem;
+    letter-spacing: 0.4em;
+    text-transform: uppercase;
+    color: var(--gold-dim);
+    margin-bottom: 28px;
+  }
+
+  .form-group {
+    margin-bottom: 20px;
+  }
+  .form-label {
+    display: block;
+    font-family: 'Cinzel', serif;
+    font-size: 0.58rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--gold-dim);
+    margin-bottom: 8px;
+  }
+  .form-input, .form-select {
+    width: 100%;
+    background: rgba(201,168,76,0.04);
+    border: 1px solid rgba(201,168,76,0.2);
+    border-top-color: rgba(201,168,76,0.35);
+    color: var(--cream);
+    padding: 12px 16px;
+    font-family: 'IM Fell English', serif;
+    font-size: 0.9rem;
+    outline: none;
+    transition: border-color 0.3s, box-shadow 0.3s;
+    appearance: none;
+  }
+  .form-input:focus, .form-select:focus {
+    border-color: rgba(0,255,238,0.5);
+    box-shadow: 0 0 16px rgba(0,255,238,0.1);
+  }
+  .form-input::placeholder { color: rgba(240,232,204,0.25); font-style: italic; }
+  .form-select option { background: var(--dark2); }
+
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+  .form-submit {
+    width: 100%;
+    margin-top: 8px;
+    font-family: 'Cinzel', serif;
+    font-size: 0.75rem;
+    letter-spacing: 0.35em;
+    text-transform: uppercase;
+    color: var(--dark);
+    background: var(--gold);
+    border: none;
+    padding: 18px;
+    cursor: crosshair;
+    transition: all 0.3s;
+    clip-path: polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%);
+  }
+  .form-submit:hover {
+    background: var(--gold-light);
+    box-shadow: 0 0 40px rgba(201,168,76,0.4);
+  }
+
+  /* Info side */
+  .booking-info { padding-top: 12px; }
+  .booking-info .section-title { margin-bottom: 20px; }
+
+  .info-para {
+    font-size: 1rem;
+    line-height: 1.8;
+    color: rgba(240,232,204,0.6);
+    font-style: italic;
+    margin-bottom: 36px;
+  }
+
+  .package-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-bottom: 40px;
+  }
+  .package-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 20px;
+    background: var(--panel);
+    border-left: 2px solid transparent;
+    transition: border-color 0.3s, background 0.3s;
+    cursor: crosshair;
+  }
+  .package-item:hover {
+    border-left-color: var(--gold);
+    background: rgba(201,168,76,0.04);
+  }
+  .package-name {
+    font-family: 'Cinzel', serif;
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--cream);
+  }
+  .package-price {
+    font-family: 'Cinzel Decorative', serif;
+    font-size: 1.1rem;
+    color: var(--gold);
+  }
+  .package-price span {
+    font-family: 'Cinzel', serif;
+    font-size: 0.6rem;
+    color: var(--gold-dim);
+    vertical-align: super;
+  }
+
+  /* ── TESTIMONIALS ── */
+  .testimonials-section {
+    background: var(--dark2);
+    border-top: 1px solid rgba(201,168,76,0.08);
+    padding: 100px 0;
+  }
+  .testimonials-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 48px;
+  }
+  .testimonials-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+    margin-top: 56px;
+  }
+  .testimonial-card {
+    background: var(--panel);
+    border: 1px solid rgba(201,168,76,0.1);
+    padding: 36px;
+    position: relative;
+  }
+  .testimonial-card::before {
+    content: '\201C';
+    font-family: 'Cinzel Decorative', serif;
+    font-size: 5rem;
+    color: rgba(201,168,76,0.08);
+    position: absolute;
+    top: 16px; left: 20px;
+    line-height: 1;
+  }
+  .testimonial-text {
+    font-style: italic;
+    line-height: 1.75;
+    color: rgba(240,232,204,0.65);
+    margin-bottom: 24px;
+    font-size: 0.95rem;
+    position: relative;
+    z-index: 1;
+  }
+  .testimonial-author {
+    font-family: 'Cinzel', serif;
+    font-size: 0.65rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .testimonial-rank {
+    font-family: 'Cinzel', serif;
+    font-size: 0.55rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--laser-cyan);
+    margin-top: 4px;
+  }
+  .stars {
+    color: var(--gold);
+    font-size: 0.7rem;
+    letter-spacing: 3px;
+    margin-bottom: 16px;
+  }
+
+  /* ── FOOTER ── */
+  footer {
+    background: var(--dark2);
+    border-top: 1px solid rgba(201,168,76,0.15);
+    padding: 60px 48px 40px;
+  }
+  .footer-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr 1fr;
+    gap: 60px;
+    padding-bottom: 48px;
+    border-bottom: 1px solid rgba(201,168,76,0.1);
+  }
+  .footer-brand .nav-logo {
+    display: block;
+    margin-bottom: 16px;
+    font-size: 1.3rem;
+  }
+  .footer-tagline {
+    font-style: italic;
+    font-size: 0.85rem;
+    color: rgba(240,232,204,0.4);
+    line-height: 1.6;
+    max-width: 260px;
+  }
+  .footer-col-title {
+    font-family: 'Cinzel', serif;
+    font-size: 0.6rem;
+    letter-spacing: 0.35em;
+    text-transform: uppercase;
+    color: var(--gold-dim);
+    margin-bottom: 20px;
+  }
+  .footer-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .footer-links a {
+    font-size: 0.85rem;
+    color: rgba(240,232,204,0.45);
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+  .footer-links a:hover { color: var(--gold); }
+  .footer-bottom {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding-top: 28px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .footer-copy {
+    font-family: 'Cinzel', serif;
+    font-size: 0.55rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgba(240,232,204,0.2);
+  }
+  .footer-social {
+    display: flex;
+    gap: 16px;
+  }
+  .social-link {
+    width: 32px; height: 32px;
+    border: 1px solid rgba(201,168,76,0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(240,232,204,0.35);
+    text-decoration: none;
+    font-size: 0.75rem;
+    transition: all 0.3s;
+    clip-path: polygon(4px 0%, 100% 0%, calc(100% - 4px) 100%, 0% 100%);
+  }
+  .social-link:hover {
+    border-color: var(--gold);
+    color: var(--gold);
+    background: rgba(201,168,76,0.05);
+  }
+
+  /* ── SCROLL ANIMATIONS ── */
+  .reveal {
+    opacity: 0;
+    transform: translateY(30px);
+    transition: opacity 0.7s ease, transform 0.7s ease;
+  }
+  .reveal.visible {
+    opacity: 1;
+    transform: none;
+  }
+  .reveal-delay-1 { transition-delay: 0.1s; }
+  .reveal-delay-2 { transition-delay: 0.2s; }
+  .reveal-delay-3 { transition-delay: 0.3s; }
+  .reveal-delay-4 { transition-delay: 0.4s; }
+
+  /* ── GLOW PIPES ── */
+  .pipe-h {
+    position: absolute;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--brass), transparent);
+    opacity: 0.3;
+    border-radius: 2px;
+  }
+  .pipe-v {
+    position: absolute;
+    width: 2px;
+    background: linear-gradient(180deg, transparent, var(--brass), transparent);
+    opacity: 0.3;
+    border-radius: 2px;
+  }
+
+  /* Active laser hit effect */
+  @keyframes laserHit {
+    0% { box-shadow: 0 0 0 0 rgba(0,255,238,0.6); }
+    100% { box-shadow: 0 0 0 20px rgba(0,255,238,0); }
+  }
+
+  .arena-card:hover {
+    animation: laserHit 0.5s ease-out forwards;
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <a href="#" class="nav-logo">AETHER<span>LASER</span></a>
+  <ul class="nav-links">
+    <li><a href="#arenas">Arenas</a></li>
+    <li><a href="#packages">Packages</a></li>
+    <li><a href="#about">About</a></li>
+    <li><a href="#events">Events</a></li>
+  </ul>
+  <button class="nav-cta">Book Now</button>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-glow"></div>
+
+  <!-- Gears -->
+  <div class="gear gear-1"></div>
+  <div class="gear gear-2"></div>
+  <div class="gear gear-3"></div>
+  <div class="gear gear-4"></div>
+  <div class="gear gear-5"></div>
+
+  <!-- Laser beams -->
+  <div class="laser-beam beam-1"></div>
+  <div class="laser-beam beam-2"></div>
+  <div class="laser-beam beam-3"></div>
+
+  <!-- Art deco frame -->
+  <div class="hero-frame">
+    <div class="corner corner-tl"></div>
+    <div class="corner corner-tr"></div>
+    <div class="corner corner-bl"></div>
+    <div class="corner corner-br"></div>
+  </div>
+
+  <div class="hero-content">
+    <div class="hero-eyebrow">Est. MMXXIV · The Empire of Light & Steam</div>
+    <h1 class="hero-title">
+      AETHER<br><span class="accent">LASER</span>
+    </h1>
+    <div class="hero-deco">
+      <div class="deco-line"><div class="deco-diamond"></div></div>
+    </div>
+    <p class="hero-subtitle">Where Victorian ingenuity meets the radiance of tomorrow</p>
+    <div class="hero-buttons">
+      <a href="#booking" class="btn-primary">Reserve Your Engagement</a>
+      <a href="#arenas" class="btn-secondary">Explore the Arenas</a>
+    </div>
+  </div>
+
+  <div class="scroll-hint">
+    <span>Descend</span>
+    <div class="scroll-line"></div>
+  </div>
+</div>
+
+<!-- MARQUEE STRIP -->
+<div class="tagline-strip">
+  <div class="marquee-track">
+    <div class="marquee-item">Combat of the Aether Age <span class="sep">◆</span></div>
+    <div class="marquee-item">Six Immersive Arenas <span class="sep">◆</span></div>
+    <div class="marquee-item">Precision-Engineered Phaser Rifles <span class="sep">◆</span></div>
+    <div class="marquee-item">Real-Time Leaderboards <span class="sep">◆</span></div>
+    <div class="marquee-item">Private Event Bookings <span class="sep">◆</span></div>
+    <div class="marquee-item">Industrial Fog Machines <span class="sep">◆</span></div>
+    <div class="marquee-item">Combat of the Aether Age <span class="sep">◆</span></div>
+    <div class="marquee-item">Six Immersive Arenas <span class="sep">◆</span></div>
+    <div class="marquee-item">Precision-Engineered Phaser Rifles <span class="sep">◆</span></div>
+    <div class="marquee-item">Real-Time Leaderboards <span class="sep">◆</span></div>
+    <div class="marquee-item">Private Event Bookings <span class="sep">◆</span></div>
+    <div class="marquee-item">Industrial Fog Machines <span class="sep">◆</span></div>
+  </div>
+</div>
+
+<!-- ARENAS SECTION -->
+<section id="arenas">
+  <div class="reveal">
+    <div class="section-label">The Battlegrounds</div>
+    <h2 class="section-title">Combat Arenas</h2>
+    <div class="deco-line" style="max-width:300px"><div class="deco-diamond"></div></div>
+  </div>
+
+  <div class="arenas-grid">
+    <div class="arena-card reveal reveal-delay-1">
+      <div class="card-corner"></div>
+      <div class="arena-number">I</div>
+      <span class="arena-icon">⚙️</span>
+      <div class="arena-name">The Iron Foundry</div>
+      <div class="arena-tag">◈ Industrial Warfare</div>
+      <p class="arena-desc">Navigate towering brass furnaces, exposed pipe-work, and billowing steam vents in this cathedral of industry. Visibility shifts with every jet of fog.</p>
+      <div class="arena-spec">
+        <div class="spec-row"><span class="spec-label">Capacity</span><span class="spec-val">16 Players</span></div>
+        <div class="spec-row"><span class="spec-label">Duration</span><span class="spec-val">20 Minutes</span></div>
+        <div class="spec-row"><span class="spec-label">Tier</span><span class="spec-val">All Levels</span></div>
+      </div>
+    </div>
+
+    <div class="arena-card reveal reveal-delay-2">
+      <div class="card-corner" style="border-color:var(--laser-cyan)"></div>
+      <div class="arena-number">II</div>
+      <span class="arena-icon">🔭</span>
+      <div class="arena-name">Observatory Omega</div>
+      <div class="arena-tag">◈ Vertical Combat</div>
+      <p class="arena-desc">A multi-level astronomical dome. Copper telescopes, rotating orreries and glowing ley-line maps. Command the high ground or fall to those below.</p>
+      <div class="arena-spec">
+        <div class="spec-row"><span class="spec-label">Capacity</span><span class="spec-val">24 Players</span></div>
+        <div class="spec-row"><span class="spec-label">Duration</span><span class="spec-val">25 Minutes</span></div>
+        <div class="spec-row"><span class="spec-label">Tier</span><span class="spec-val">Intermediate</span></div>
+      </div>
+    </div>
+
+    <div class="arena-card reveal reveal-delay-3">
+      <div class="card-corner" style="border-color:var(--laser-magenta)"></div>
+      <div class="arena-number">III</div>
+      <span class="arena-icon">⚡</span>
+      <div class="arena-name">The Voltaic Palace</div>
+      <div class="arena-tag" style="color:var(--laser-magenta)">◈ Elite Theatre</div>
+      <p class="arena-desc">Art deco grandeur at its pinnacle. Gilded archways, geometric marble floors, and electric arc towers that flood the chamber with blinding magenta pulses.</p>
+      <div class="arena-spec">
+        <div class="spec-row"><span class="spec-label">Capacity</span><span class="spec-val">32 Players</span></div>
+        <div class="spec-row"><span class="spec-label">Duration</span><span class="spec-val">30 Minutes</span></div>
+        <div class="spec-row"><span class="spec-label">Tier</span><span class="spec-val">Elite Only</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- STATS -->
+<div class="stats-section">
+  <div class="stats-inner">
+    <div class="stat-item reveal">
+      <div class="stat-number">6<span class="stat-unit">+</span></div>
+      <div class="stat-label">Combat Arenas</div>
+    </div>
+    <div class="stat-item reveal reveal-delay-1">
+      <div class="stat-number">40K<span class="stat-unit">sq</span></div>
+      <div class="stat-label">Square Feet</div>
+    </div>
+    <div class="stat-item reveal reveal-delay-2">
+      <div class="stat-number">128</div>
+      <div class="stat-label">Max Combatants</div>
+    </div>
+    <div class="stat-item reveal reveal-delay-3">
+      <div class="stat-number">97<span class="stat-unit">%</span></div>
+      <div class="stat-label">Return Patrons</div>
+    </div>
+  </div>
+</div>
+
+<div class="section-divider"></div>
+
+<!-- BOOKING SECTION -->
+<div id="booking" class="booking-section">
+  <div class="booking-inner">
+    <div class="booking-info reveal">
+      <div class="section-label">Secure Your Mission</div>
+      <h2 class="section-title" id="packages">Reserve<br>Your Session</h2>
+      <div class="deco-line" style="max-width:280px; margin-bottom:24px"><div class="deco-diamond"></div></div>
+      <p class="info-para">Step through our reinforced brass portals and enter a world where Victorian engineering and radiant energy collide. Each session is a meticulously crafted encounter — no two battles are ever alike.</p>
+
+      <div class="package-list">
+        <div class="package-item">
+          <div class="package-name">⚙ Standard Engagement</div>
+          <div class="package-price"><span>£</span>14</div>
+        </div>
+        <div class="package-item">
+          <div class="package-name">⚡ Elite Commander</div>
+          <div class="package-price"><span>£</span>22</div>
+        </div>
+        <div class="package-item">
+          <div class="package-name">🔭 Full Day Pass</div>
+          <div class="package-price"><span>£</span>38</div>
+        </div>
+        <div class="package-item">
+          <div class="package-name">⚙ Private Charter</div>
+          <div class="package-price"><span>£</span>180</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="booking-form reveal reveal-delay-2">
+      <div class="form-corner form-corner-tl"></div>
+      <div class="form-corner form-corner-tr"></div>
+      <div class="form-corner form-corner-bl"></div>
+      <div class="form-corner form-corner-br"></div>
+      <div class="form-title">◈ Engagement Protocol — Form I</div>
+
+      <div class="form-group">
+        <label class="form-label">Full Name</label>
+        <input type="text" class="form-input" placeholder="Commander's designation...">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Date</label>
+          <input type="date" class="form-input">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Time</label>
+          <input type="time" class="form-input">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Select Arena</label>
+        <select class="form-select">
+          <option value="">Choose your battleground...</option>
+          <option>The Iron Foundry</option>
+          <option>Observatory Omega</option>
+          <option>The Voltaic Palace</option>
+          <option>The Clockwork Labyrinth</option>
+          <option>Ether Engine Bay</option>
+          <option>The Grand Emporium</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Package</label>
+        <select class="form-select">
+          <option value="">Select engagement tier...</option>
+          <option>Standard Engagement — £14</option>
+          <option>Elite Commander — £22</option>
+          <option>Full Day Pass — £38</option>
+          <option>Private Charter — £180</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Combatants</label>
+          <input type="number" class="form-input" placeholder="No. of players" min="1" max="32">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Dispatch</label>
+          <input type="email" class="form-input" placeholder="Your telegraph address">
+        </div>
+      </div>
+      <button class="form-submit">⚙ Confirm Engagement</button>
+    </div>
+  </div>
+</div>
+
+<div class="section-divider"></div>
+
+<!-- TESTIMONIALS -->
+<div id="about" class="testimonials-section">
+  <div class="testimonials-inner">
+    <div class="reveal">
+      <div class="section-label">Field Dispatches</div>
+      <h2 class="section-title">From the Front</h2>
+    </div>
+    <div class="testimonials-grid">
+      <div class="testimonial-card reveal reveal-delay-1">
+        <div class="stars">★ ★ ★ ★ ★</div>
+        <p class="testimonial-text">The Iron Foundry is unlike anything I've experienced. The fog, the gears turning overhead, the amber glow of the furnaces — it's total immersion. We lost three hours in there and loved every second.</p>
+        <div class="testimonial-author">V. Ashworth-Pemberton</div>
+        <div class="testimonial-rank">◈ Rank: Grand Marshal</div>
+      </div>
+      <div class="testimonial-card reveal reveal-delay-2">
+        <div class="stars">★ ★ ★ ★ ★</div>
+        <p class="testimonial-text">Booked the Voltaic Palace for our company event. The geometric light patterns are absolutely stunning. Our team is still talking about it two months later. AetherLaser is in a class entirely its own.</p>
+        <div class="testimonial-author">Capt. D. Ferraro</div>
+        <div class="testimonial-rank">◈ Rank: Ironclad Veteran</div>
+      </div>
+      <div class="testimonial-card reveal reveal-delay-3">
+        <div class="stars">★ ★ ★ ★ ★</div>
+        <p class="testimonial-text">The phaser rifles are beautifully weighted — actual brass fittings and leather grips. You feel like you're carrying a proper Victorian weapon. The Observatory level design is genius.</p>
+        <div class="testimonial-author">Dr. M. Blackthorn</div>
+        <div class="testimonial-rank">◈ Rank: Aether Elite</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <a href="#" class="nav-logo">AETHER<span>LASER</span></a>
+      <p class="footer-tagline">Where the steam-wrought marvels of the Victorian era collide with the radiant technologies of tomorrow.</p>
+    </div>
+    <div>
+      <div class="footer-col-title">Navigate</div>
+      <ul class="footer-links">
+        <li><a href="#arenas">The Arenas</a></li>
+        <li><a href="#packages">Packages</a></li>
+        <li><a href="#booking">Book Now</a></li>
+        <li><a href="#events">Events</a></li>
+        <li><a href="#">Gift Vouchers</a></li>
+      </ul>
+    </div>
+    <div>
+      <div class="footer-col-title">Intelligence</div>
+      <ul class="footer-links">
+        <li><a href="#">About AetherLaser</a></li>
+        <li><a href="#">Safety Protocols</a></li>
+        <li><a href="#">Age Requirements</a></li>
+        <li><a href="#">Group Events</a></li>
+        <li><a href="#">Leaderboard</a></li>
+      </ul>
+    </div>
+    <div>
+      <div class="footer-col-title">Communiqué</div>
+      <ul class="footer-links">
+        <li><a href="#">+44 (0)20 7123 4567</a></li>
+        <li><a href="#">info@aetherlaser.co.uk</a></li>
+        <li><a href="#">12 Copper Lane, London</a></li>
+        <li><a href="#">Mon–Sun: 10:00–22:00</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <div class="footer-copy">© MMXXIV AetherLaser Ltd. All engagements reserved.</div>
+    <div class="footer-social">
+      <a href="#" class="social-link">𝕏</a>
+      <a href="#" class="social-link">f</a>
+      <a href="#" class="social-link">in</a>
+      <a href="#" class="social-link">ig</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  // Scroll reveal
+  const reveals = document.querySelectorAll('.reveal');
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        e.target.classList.add('visible');
+        observer.unobserve(e.target);
+      }
+    });
+  }, { threshold: 0.1 });
+  reveals.forEach(el => observer.observe(el));
+
+  // Smooth nav hiding on scroll
+  let lastY = 0;
+  const nav = document.querySelector('nav');
+  window.addEventListener('scroll', () => {
+    const y = window.scrollY;
+    if (y > 80) {
+      nav.style.background = 'rgba(10,8,5,0.97)';
+    } else {
+      nav.style.background = 'linear-gradient(180deg, rgba(10,8,5,0.97) 0%, transparent 100%)';
+    }
+    lastY = y;
+  });
+
+  // Packages hover glow color cycling
+  const pkgs = document.querySelectorAll('.package-item');
+  const colors = ['var(--gold)', 'var(--laser-cyan)', 'var(--laser-magenta)', 'var(--brass)'];
+  pkgs.forEach((pkg, i) => {
+    pkg.style.setProperty('--pkg-color', colors[i]);
+    pkg.addEventListener('mouseenter', () => {
+      pkg.style.borderLeftColor = colors[i];
+    });
+    pkg.addEventListener('mouseleave', () => {
+      pkg.style.borderLeftColor = 'transparent';
+    });
+  });
+
+  // Date input default to today
+  const dateInput = document.querySelector('input[type=date]');
+  if (dateInput) {
+    const today = new Date().toISOString().split('T')[0];
+    dateInput.min = today;
+  }
+</script>
+</body>
+</html>
